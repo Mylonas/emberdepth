@@ -72,6 +72,10 @@ if grep -qE "FATAL EXCEPTION|AndroidRuntime: .*Exception" "$OUT/logcat.txt"; the
 fi
 if grep -q "ANR in $PKG" "$OUT/logcat.txt"; then
   echo "ANR DETECTED IN THE GAME"
+  adb root >/dev/null 2>&1; adb wait-for-device
+  adb shell 'cat /data/anr/*' > "$OUT/anr-traces.txt" 2>&1
+  echo "--- main and render thread stacks ---"
+  awk '/^Cmd line: /{keep=index($0,"emberdepth")>0} keep && /^"(main|emberdepth-render)"/{p=1} p && /^$/{p=0} p' "$OUT/anr-traces.txt" | head -120
   grep -A 10 "ANR in $PKG" "$OUT/logcat.txt" | head -30
   FAIL=1
 fi
