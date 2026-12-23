@@ -428,11 +428,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        viewModel.sfx.start() // no-op while running; the mute setting is kept
         battleView?.onResume()
     }
 
     override fun onPause() {
         battleView?.onPause()
+        viewModel.sfx.stop()
         viewModel.saveOnPause()
         super.onPause()
     }

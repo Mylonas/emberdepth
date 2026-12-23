@@ -25,7 +25,7 @@ class Sfx {
 
     @Volatile private var running = false
     @Volatile var muted = false
-    private var track: AudioTrack? = null
+    @Volatile private var track: AudioTrack? = null
     private var thread: Thread? = null
 
     fun start() {
@@ -65,10 +65,13 @@ class Sfx {
 
     fun stop() {
         running = false
+        val old = track
+        track = null
+        // Pausing first unblocks a pending write, so the join returns promptly.
+        old?.let { runCatching { it.pause(); it.flush() } }
         thread?.let { runCatching { it.join(300) } }
         thread = null
-        track?.let { runCatching { it.pause(); it.flush(); it.release() } }
-        track = null
+        old?.let { runCatching { it.release() } }
         synchronized(lock) { voices.clear() }
     }
 
@@ -84,7 +87,8 @@ class Sfx {
     private fun mixLoop(t: AudioTrack) {
         val mix = FloatArray(CHUNK)
         val out = ShortArray(CHUNK)
-        while (running) {
+        // Checking the track too retires this thread if it outlived a stop/start.
+        while (running && track === t) {
             java.util.Arrays.fill(mix, 0f)
             val amb = ambientData
             if (amb != null && !muted) {
@@ -117,7 +121,7 @@ class Sfx {
                     else -> s.toInt().toShort()
                 }
             }
-            try { t.write(out, 0, CHUNK) } catch (_: Throwable) { running = false }
+            try { t.write(out, 0, CHUNK) } catch (_: Throwable) { if (track === t) running = false }
         }
     }
 
