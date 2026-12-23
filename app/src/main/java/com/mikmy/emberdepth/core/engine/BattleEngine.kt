@@ -99,6 +99,29 @@ class BattleEngine {
         spawnFloor()
     }
 
+    /** Everything a frame draws, copied so that drawing needs no lock. */
+    data class Snapshot(
+        val heroes: List<BattleHero>,
+        val enemies: List<Enemy>,
+        val enemyIndex: Int,
+        val floor: Int
+    )
+
+    /**
+     * One frame: advances the battle and handles its events under [lock], then
+     * calls [draw] without it. Drawing takes most of a frame, and the main
+     * thread must never wait that long for the lock.
+     */
+    fun frame(dt: Float, onEvents: (List<BattleEvent>) -> Unit, draw: (Snapshot) -> Unit) {
+        val snapshot = synchronized(lock) {
+            update(dt)
+            val pending = consumeEvents()
+            if (pending.isNotEmpty()) onEvents(pending)
+            Snapshot(heroes.map { it.copy() }, enemies.toList(), enemyIndex, currentFloor)
+        }
+        draw(snapshot)
+    }
+
     fun consumeEvents(): List<BattleEvent> {
         val copy = events.toList()
         events.clear()

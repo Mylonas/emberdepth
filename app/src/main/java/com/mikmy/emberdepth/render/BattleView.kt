@@ -101,17 +101,14 @@ class BattleView(
                     continue
                 }
                 try {
-                    synchronized(lock) {
-                        engine.update(dt)
-                        val events = engine.consumeEvents()
-                        if (events.isNotEmpty()) onEvents(events)
+                    engine.frame(dt, onEvents) { snapshot ->
                         renderer.update(dt)
                         renderer.draw(
                             canvas,
-                            engine.heroes,
-                            engine.enemies,
-                            engine.enemyIndex,
-                            engine.currentFloor,
+                            snapshot.heroes,
+                            snapshot.enemies,
+                            snapshot.enemyIndex,
+                            snapshot.floor,
                             goldProvider(),
                             emberProvider()
                         )
