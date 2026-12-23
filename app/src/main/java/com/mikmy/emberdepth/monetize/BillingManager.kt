@@ -75,6 +75,9 @@ object BillingManager {
                 }
                 _isAdFree.value = hasRemoveAds
                 AdManager.adFree = hasRemoveAds
+                // Acknowledge anything bought while the app was closed or whose
+                // acknowledgement failed; Play refunds it otherwise.
+                purchases.forEach(::handlePurchase)
             }
         }
     }

@@ -21,7 +21,7 @@ class BattleView(
 ) : SurfaceView(context), SurfaceHolder.Callback {
 
     private val FRAME_NS = 16_666_667L
-    val lock = Any()
+    val lock: Any get() = engine.lock
     @Volatile var speedMultiplier = 1f
     var onEnemyTapped: ((Int) -> Unit)? = null
 

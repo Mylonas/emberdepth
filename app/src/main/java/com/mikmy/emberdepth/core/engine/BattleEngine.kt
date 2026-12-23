@@ -48,6 +48,9 @@ class BattleEngine {
         HERO_DIED, PARTY_WIPED, HERO_HEAL, SKILL_USED
     }
 
+    /** Guards battle state shared by the render thread and the main thread. */
+    val lock = Any()
+
     private val events = mutableListOf<BattleEvent>()
     private val rng = Random(System.nanoTime())
 
@@ -73,7 +76,7 @@ class BattleEngine {
         goldMult: Double = 1.0,
         damageMult: Double = 1.0,
         hpMult: Double = 1.0
-    ) {
+    ): Unit = synchronized(lock) {
         currentFloor = startFloor
         goldMultiplier = goldMult
         damageMultiplier = damageMult
@@ -374,11 +377,13 @@ class BattleEngine {
     }
 
     fun refreshHeroStats(slot: Int, newStats: Stats) {
-        val hero = heroes.find { it.slot == slot } ?: return
-        val oldHp = hero.stats.hp.toDouble()
-        val hpRatio = if (oldHp == 0.0) 1.0 else (hero.currentHp.toDouble() / oldHp).coerceIn(0.0, 1.0)
-        hero.stats = newStats
-        hero.currentHp = newStats.hp * hpRatio
+        synchronized(lock) {
+            val hero = heroes.find { it.slot == slot } ?: return
+            val oldHp = hero.stats.hp.toDouble()
+            val hpRatio = if (oldHp == 0.0) 1.0 else (hero.currentHp.toDouble() / oldHp).coerceIn(0.0, 1.0)
+            hero.stats = newStats
+            hero.currentHp = newStats.hp * hpRatio
+        }
     }
 
     fun healParty(fraction: Double = 1.0) {
