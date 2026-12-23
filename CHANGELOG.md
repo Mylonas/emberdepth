@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- A "Remove ads" purchase that was never acknowledged is now acknowledged on the next start, so Play does not refund it.
+- Sound stops when the app goes to the background and resumes with it.
+- A race between the battle render thread and restarting a battle (rebirth, formation swap).
+
 ## [1.0.5] - 2026-11-11
 
 ### Added
