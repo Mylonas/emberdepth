@@ -1,7 +1,11 @@
 package com.mikmy.emberdepth.monetize
 
 import android.app.Activity
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
+import android.view.ViewTreeObserver
 import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.FullScreenContentCallback
@@ -26,22 +30,49 @@ object AdManager {
 
     var adFree: Boolean = false
 
-    private var sdkStarted = false
+    private var sequence: AdStartSequence? = null
+
+    /** Runs [block] on the main thread the next time it has nothing else to do. */
+    private fun onMainIdle(block: () -> Unit) {
+        Handler(Looper.getMainLooper()).post {
+            Looper.myQueue().addIdleHandler {
+                block()
+                false
+            }
+        }
+    }
+
+    /** [start], once the first frame has been drawn and the main thread is idle. */
+    fun startAfterFirstFrame(activity: Activity) {
+        val view = activity.window.decorView
+        view.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                view.viewTreeObserver.removeOnPreDrawListener(this)
+                onMainIdle { if (!activity.isDestroyed) start(activity) }
+                return true
+            }
+        })
+    }
 
     /**
      * Asks for EEA/UK/Swiss ad consent (Google's User Messaging Platform) when it
      * is required, and only then starts the Mobile Ads SDK and loads the first ad.
      * No ad is requested until consent allows it.
      */
-    fun start(activity: Activity) {
+    private fun start(activity: Activity) {
         val consent = UserMessagingPlatform.getConsentInformation(activity)
-        val begin = {
-            if (consent.canRequestAds() && !sdkStarted) {
-                sdkStarted = true
-                MobileAds.initialize(activity.applicationContext)
-                loadAd(activity)
-            }
-        }
+        val context = activity.applicationContext
+        val ads = sequence ?: AdStartSequence(
+            canRequestAds = { consent.canRequestAds() },
+            adFree = { adFree },
+            initialize = { done ->
+                // Off the main thread, as Google advises; it can take seconds.
+                Thread { MobileAds.initialize(context) { done() } }.start()
+            },
+            // The first ad waits for another quiet moment after initialisation.
+            loadFirstAd = { onMainIdle { loadAd(context) } },
+        ).also { sequence = it }
+        val begin = { ads.begin() }
         consent.requestConsentInfoUpdate(
             activity,
             ConsentRequestParameters.Builder().build(),
@@ -67,13 +98,13 @@ object AdManager {
         }
     }
 
-    fun loadAd(activity: Activity) {
+    private fun loadAd(context: Context) {
         if (adFree) return
-        if (!sdkStarted) return
+        if (sequence?.initialized != true) return
         if (rewardedAd != null) return
 
         val request = AdRequest.Builder().build()
-        RewardedAd.load(activity, BuildConfig.AD_REWARDED_ID, request,
+        RewardedAd.load(context, BuildConfig.AD_REWARDED_ID, request,
             object : RewardedAdLoadCallback() {
                 override fun onAdLoaded(ad: RewardedAd) {
                     rewardedAd = ad
@@ -82,12 +113,12 @@ object AdManager {
                         override fun onAdDismissedFullScreenContent() {
                             rewardedAd = null
                             _adReady.value = false
-                            loadAd(activity)
+                            loadAd(context)
                         }
                         override fun onAdFailedToShowFullScreenContent(error: AdError) {
                             rewardedAd = null
                             _adReady.value = false
-                            loadAd(activity)
+                            loadAd(context)
                         }
                     }
                 }

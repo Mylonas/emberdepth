@@ -6,6 +6,7 @@
 - A "Remove ads" purchase that was never acknowledged is now acknowledged on the next start, so Play does not refund it.
 - Sound stops when the app goes to the background and resumes with it.
 - A race between the battle render thread and restarting a battle (rebirth, formation swap).
+- Ads now start after the game screen is up, with the ads SDK initialising in the background, to reduce startup stalls.
 
 ## [1.0.5] - 2026-11-11
 
